@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Track your internship and job applications with real-time cloud sync, Kanban board, analytics, and CSV export." />
+  <title>TrackFlow — Internship &amp; Job Application Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Global Loading Overlay (shown while Firebase resolves initial auth state) -->
+  <div id="auth-loading" class="loading-screen" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="loading-text">Checking session...</p>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- =========================================================
+       AUTHENTICATION VIEW
+       ========================================================= -->
+  <main id="auth-view" class="auth-layout hidden" aria-labelledby="auth-brand-title">
+    <section class="auth-card">
+      <header class="auth-header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
+        </div>
+        <h1 id="auth-brand-title" class="auth-title">TrackFlow</h1>
+        <p class="auth-subtitle">Internship &amp; Job Application Tracker</p>
+      </header>
+
+      <!-- Config Warning Banner (shown only if firebase-config.js still has placeholders) -->
+      <div id="config-warning" class="alert alert-warning hidden" role="alert">
+        <strong>Firebase setup required:</strong> Replace the placeholder values in <code>js/firebase-config.js</code> with your Firebase Web App credentials before signing in.
+      </div>
+
+      <!-- Auth Mode Tabs -->
+      <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+        <button type="button" id="tab-signin" class="auth-tab active" role="tab" aria-selected="true" aria-controls="auth-form">
+          Sign In
+        </button>
+        <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false" aria-controls="auth-form">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Auth Error Alert -->
+      <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+      <!-- Auth Form -->
+      <form id="auth-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="auth-email" class="form-label">Email address</label>
+          <input
+            type="email"
+            id="auth-email"
+            name="email"
+            class="form-input"
+            placeholder="Example@gmail.com"
+            autocomplete="email"
+            required
+          />
+          <p id="auth-email-error" class="field-error hidden"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password" class="form-label">Password</label>
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="auth-password"
+              name="password"
+              class="form-input"
+              placeholder="Minimum 6 characters"
+              autocomplete="current-password"
+              minlength="6"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-password"
+              class="password-toggle"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+          <p id="auth-password-error" class="field-error hidden"></p>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">
+          Sign In
+        </button>
+      </form>
+
+      <footer class="auth-footer">
+        <p>Your applications stay private and synced to your account.</p>
+      </footer>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MAIN APPLICATION VIEW
+       ========================================================= -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Top Navigation -->
+    <header class="topbar">
+      <div class="topbar-inner container">
+        <div class="topbar-brand">
+          <div class="brand-mark brand-mark-sm" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+          </div>
+          <span class="brand-name">TrackFlow</span>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="user-email-badge" class="user-badge" title="Signed-in account"></span>
+          <button type="button" id="btn-export-csv" class="btn btn-secondary btn-sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Export CSV
+          </button>
+          <button type="button" id="btn-add-app" class="btn btn-primary btn-sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Add Application
+          </button>
+          <button type="button" id="btn-signout" class="btn btn-ghost btn-sm">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content container">
+      <!-- KPI Analytics Strip -->
+      <section class="kpi-grid" aria-label="Application Analytics">
+        <article class="kpi-card">
+          <span class="kpi-label">Total Applications</span>
+          <strong id="kpi-total" class="kpi-value">0</strong>
+          <span class="kpi-meta">Tracked across all stages</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Active Interviews</span>
+          <strong id="kpi-interviews" class="kpi-value kpi-accent-purple">0</strong>
+          <span class="kpi-meta">Currently in interview stage</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Offers</span>
+          <strong id="kpi-offers" class="kpi-value kpi-accent-green">0</strong>
+          <span class="kpi-meta">Received offers</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Response Rate</span>
+          <strong id="kpi-response-rate" class="kpi-value kpi-accent-blue">0%</strong>
+          <span class="kpi-meta">Non-wishlist reaching interview/offer</span>
+        </article>
+      </section>
+
+      <!-- Controls: Search, Filters, View Switcher -->
+      <section class="controls-bar" aria-label="Filter and view controls">
+        <div class="controls-top">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              class="form-input search-input"
+              placeholder="Search company, role, or location..."
+              aria-label="Search applications by company, role, or location"
+            />
+          </div>
+
+          <div class="controls-right">
+            <div class="select-group">
+              <label for="work-mode-filter" class="sr-only">Filter by work mode</label>
+              <select id="work-mode-filter" class="form-select">
+                <option value="All">All Work Modes</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site</option>
+              </select>
+            </div>
+
+            <div class="view-toggle" role="group" aria-label="View mode">
+              <button type="button" id="btn-view-table" class="view-btn active" aria-pressed="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                Table
+              </button>
+              <button type="button" id="btn-view-kanban" class="view-btn" aria-pressed="false">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="5" height="18" rx="1"></rect>
+                  <rect x="10" y="3" width="5" height="12" rx="1"></rect>
+                  <rect x="17" y="3" width="4" height="15" rx="1"></rect>
+                </svg>
+                Kanban
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div id="status-pills" class="status-pills" role="group" aria-label="Filter by application status">
+          <button type="button" class="pill active" data-status="All">All <span class="pill-count">0</span></button>
+          <button type="button" class="pill" data-status="Wishlist">Wishlist <span class="pill-count">0</span></button>
+          <button type="button" class="pill" data-status="Applied">Applied <span class="pill-count">0</span></button>
+          <button type="button" class="pill" data-status="Interview">Interview <span class="pill-count">0</span></button>
+          <button type="button" class="pill" data-status="Offer">Offer <span class="pill-count">0</span></button>
+          <button type="button" class="pill" data-status="Rejected">Rejected <span class="pill-count">0</span></button>
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <section id="empty-state" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+        </div>
+        <h2 id="empty-state-title" class="empty-title">No applications yet</h2>
+        <p id="empty-state-desc" class="empty-desc">Start tracking your internship and job search by adding your first application.</p>
+        <button type="button" id="btn-empty-add" class="btn btn-primary">Add Application</button>
+      </section>
+
+      <!-- Table View -->
+      <section id="table-view" class="table-card" aria-label="Applications table">
+        <div class="table-responsive">
+          <table class="app-table">
+            <thead>
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col">Role</th>
+                <th scope="col">Location</th>
+                <th scope="col">Work Mode</th>
+                <th scope="col">Status</th>
+                <th scope="col">Applied Date</th>
+                <th scope="col" class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Kanban Board View -->
+      <section id="kanban-view" class="kanban-board hidden" aria-label="Applications Kanban board"></section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       ADD / EDIT APPLICATION MODAL
+       ========================================================= -->
+  <div id="app-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <header class="modal-header">
+        <h2 id="modal-title" class="modal-title">Add Application</h2>
+        <button type="button" id="modal-close-btn" class="icon-btn" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </header>
+
+      <form id="application-form" class="modal-form" novalidate>
+        <input type="hidden" id="app-id" value="" />
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="app-company" class="form-label">Company <span class="required">*</span></label>
+            <input type="text" id="app-company" class="form-input" placeholder="e.g., Stripe" required />
+            <p id="app-company-error" class="field-error hidden"></p>
+          </div>
+
+          <div class="form-group">
+            <label for="app-role" class="form-label">Role <span class="required">*</span></label>
+            <input type="text" id="app-role" class="form-input" placeholder="e.g., Software Engineer Intern" required />
+            <p id="app-role-error" class="field-error hidden"></p>
+          </div>
+
+          <div class="form-group">
+            <label for="app-location" class="form-label">Location</label>
+            <input type="text" id="app-location" class="form-input" placeholder="e.g., Bengaluru / San Francisco" />
+          </div>
+
+          <div class="form-group">
+            <label for="app-work-mode" class="form-label">Work Mode</label>
+            <select id="app-work-mode" class="form-select">
+              <option value="Remote">Remote</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="On-site">On-site</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="app-status" class="form-label">Status</label>
+            <select id="app-status" class="form-select">
+              <option value="Wishlist">Wishlist</option>
+              <option value="Applied" selected>Applied</option>
+              <option value="Interview">Interview</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="app-date" class="form-label">Applied Date</label>
+            <input type="date" id="app-date" class="form-input" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="app-url" class="form-label">Job Posting URL</label>
+          <input type="url" id="app-url" class="form-input" placeholder="https://careers.example.com/job/123" />
+          <p id="app-url-error" class="field-error hidden"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="app-notes" class="form-label">Notes</label>
+          <textarea id="app-notes" class="form-textarea" rows="3" placeholder="Referral contact, interview prep topics, compensation notes..."></textarea>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" id="modal-cancel-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="modal-save-btn" class="btn btn-primary">Save Application</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DELETE CONFIRMATION MODAL
+       ========================================================= -->
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-panel modal-panel-sm">
+      <header class="modal-header">
+        <h2 id="delete-modal-title" class="modal-title">Delete Application</h2>
+        <button type="button" id="delete-close-btn" class="icon-btn" aria-label="Close confirmation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p id="delete-confirm-text" class="delete-text">
+          Are you sure you want to delete this application? This action cannot be undone.
+        </p>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" id="delete-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="delete-confirm-btn" class="btn btn-danger">Delete</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

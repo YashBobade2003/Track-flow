@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+
+# Environment & secrets
+.env
+.env.local
+
+# Firebase CLI / emulator logs
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# Dependencies (if added later)
+node_modules/
